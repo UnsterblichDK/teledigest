@@ -28,4 +28,4 @@ async def test_set_bot_menu_commands_calls_telethon_correctly():
     assert cmds[0].description == "Check system status"
     assert cmds[1].description == "Request today's summary"
     assert cmds[2].description == "Get help info"
-    assert cmds[3].description == "Set authentification"
+    assert cmds[3].description == "Set authentication"

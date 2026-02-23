@@ -381,7 +381,10 @@ async def create_clients():
     user_client.add_event_handler(channel_message_handler, events.NewMessage)
 
 
-async def set_bot_menu_commands(client):
+async def set_bot_menu_commands(client: TelegramClient) -> None:
+    """
+    Set the bot's menu commands for easy access in the Telegram UI.
+    """
     await client(
         functions.bots.SetBotCommandsRequest(
             scope=types.BotCommandScopeDefault(),
@@ -392,7 +395,7 @@ async def set_bot_menu_commands(client):
                     command="today", description="Request today's summary"
                 ),
                 types.BotCommand(command="help", description="Get help info"),
-                types.BotCommand(command="auth", description="Set authentification"),
+                types.BotCommand(command="auth", description="Set authentication"),
             ],
         )
     )
