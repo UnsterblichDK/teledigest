@@ -13,7 +13,8 @@ from telethon.errors import SessionPasswordNeededError
 from telethon.tl.functions.channels import JoinChannelRequest
 
 from .config import AppConfig, get_config, log
-from .db import get_messages_last_24h, get_relevant_messages_last_24h, save_message
+from .db import get_messages_last_24h, get_relevant_messages_last_24h
+from .db import save_message, get_message_ids_for_range, _rolling_window
 from .llm import build_prompt, llm_summarize
 from .message_utils import reply_long
 
@@ -56,6 +57,7 @@ SUPPORTED_COMMANDS: dict[str, str] = {
     "/today": "Generate a digest now from the last 24 hours of messages",
     "/digest": "Alias for /today",
     "/status": "Show bot status and configuration summary",
+    "/scrape": "Scrape messages for the last 24h from channels and save to DB (no summary generation)",
 }
 
 
@@ -292,6 +294,84 @@ async def status_command(event):
     await reply_long(event, text, parse_mode="html")
 
 
+async def scrape_command(event) -> None:
+    """Scrape messages from Telegram chats and save new ones to database."""
+    if not scraped_chat_ids:
+        log.warning("No chats configured in scraped_chat_ids")
+        await event.reply(f"{cross_mark} No channels configured for scraping.")
+
+    log.info("Starting scrape for chats=%s", scraped_chat_ids)
+
+    start, end = _rolling_window()
+    existing_ids = {row[0] for row in get_message_ids_for_range(start, end)}
+
+    total_saved = 0
+
+    for chat_id in scraped_chat_ids:
+        chat_saved = await _scrape_single_chat(chat_id, existing_ids, start, end)
+        total_saved += chat_saved
+
+    log.info(
+        "Scrape complete - %d new messages saved across %d chats",
+        total_saved,
+        len(scraped_chat_ids),
+    )
+    await event.reply(f"{ok_mark} Scrape complete - {total_saved} new messages saved.")
+
+
+async def _scrape_single_chat(
+    chat_id: int,
+    existing_ids: set[str],
+    range_start: dt.datetime,
+    range_end: dt.datetime,
+) -> int:
+    """Process single chat using iter_messages(reverse=True)."""
+
+    if user_client is None:
+        log.error("User client not initialized - cannot scrape")
+        return 0
+
+    saved_count = 0
+
+    # iter_messages with reverse=True + offset_date
+    # Fetches from OLDEST → NEWEST, starting BEFORE offset_date (exclusive)
+    async for msg in user_client.iter_messages(
+        chat_id,
+        offset_date=range_start,
+        reverse=True,
+    ):
+        if msg is None:
+            continue
+
+        text = msg.message or ""
+        date = msg.date
+
+        # Check if date is inside the range or text is empty (after stripping whitespace). If not, skip without saving.
+        if not (range_start <= date <= range_end) or not text.strip():
+            log.info(
+                "Skipping message id=%s from chat_id=%s due to date or empty text",
+                msg.id,
+                chat_id,
+            )
+            continue
+
+        chat_name = chat_id_to_name[chat_id]
+        msg_id = f"{chat_name}_{msg.id}"
+
+        # 2) Check if it's considered existing
+        if msg_id not in existing_ids:
+            try:
+                log.warning("Saving msg_id=%s", msg_id)
+                save_message(msg_id, chat_name, date, text)
+                saved_count += 1
+            except Exception as e:
+                log.warning("Failed to save %s: %s", msg_id, e)
+        else:
+            log.warning("Skipping existing %s", msg_id)
+
+    return saved_count
+
+
 async def ensure_joined_and_resolve_channels():
     """
     Using the user account:
@@ -377,6 +457,9 @@ async def create_clients():
     bot_client.add_event_handler(
         auth_start_command, events.NewMessage(pattern=r"^/auth$")
     )
+    bot_client.add_event_handler(
+        scrape_command, events.NewMessage(pattern=r"^/scrape$")
+    )
     bot_client.add_event_handler(auth_dialog_handler, events.NewMessage)
 
     user_client.add_event_handler(channel_message_handler, events.NewMessage)
@@ -394,6 +477,9 @@ async def set_bot_menu_commands(client: TelegramClient) -> None:
                 types.BotCommand(command="status", description="Check system status"),
                 types.BotCommand(
                     command="today", description="Request today's summary"
+                ),
+                types.BotCommand(
+                    command="scrape", description="Save messages for the last 24h"
                 ),
                 types.BotCommand(command="help", description="Get help info"),
                 types.BotCommand(command="auth", description="Set authentication"),

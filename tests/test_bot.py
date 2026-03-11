@@ -24,8 +24,9 @@ async def test_set_bot_menu_commands_calls_telethon_correctly():
     assert req.lang_code == "en"
 
     cmds = req.commands
-    assert [c.command for c in cmds] == ["status", "today", "help", "auth"]
+    assert [c.command for c in cmds] == ["status", "today", "scrape", "help", "auth"]
     assert cmds[0].description == "Check system status"
     assert cmds[1].description == "Request today's summary"
-    assert cmds[2].description == "Get help info"
-    assert cmds[3].description == "Set authentication"
+    assert cmds[2].description == "Save messages for the last 24h"
+    assert cmds[3].description == "Get help info"
+    assert cmds[4].description == "Set authentication"

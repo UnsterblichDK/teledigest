@@ -317,3 +317,140 @@ def test_get_relevant_messages_for_range_falls_back_on_fts_error(
     assert len(rows) == 2
     channels = {ch for ch, _ in rows}
     assert channels == {"@c1"}
+
+
+# ---------------------------------------------------------------------------
+# get_message_ids_for_range
+# ---------------------------------------------------------------------------
+
+
+def test_get_message_ids_for_range_returns_ids_in_range(
+    app_config: cfg.AppConfig,
+) -> None:
+    """
+    get_message_ids_for_range() should return message IDs whose dates fall within
+    the specified range, ordered by date ASC.
+    """
+    db.init_db()
+
+    base = dt.datetime(2024, 1, 1, 12, 0, 0, tzinfo=dt.timezone.utc)
+    db.save_message("1", "@c1", base, "first")
+    db.save_message("2", "@c2", base + dt.timedelta(minutes=1), "second")
+    db.save_message("3", "@c3", base + dt.timedelta(minutes=2), "third")
+
+    start = base - dt.timedelta(minutes=1)
+    end = base + dt.timedelta(minutes=10)
+    ids = db.get_message_ids_for_range(start, end)
+
+    assert len(ids) == 3
+    assert [row[0] for row in ids] == ["1", "2", "3"]
+
+
+def test_get_message_ids_for_range_excludes_outside_range(
+    app_config: cfg.AppConfig,
+) -> None:
+    """
+    get_message_ids_for_range() should exclude messages before start or after end.
+    """
+    db.init_db()
+
+    base = dt.datetime(2024, 1, 1, 12, 0, 0, tzinfo=dt.timezone.utc)
+    db.save_message("early", "@c1", base - dt.timedelta(hours=1), "early")
+    db.save_message("1", "@c1", base, "first")
+    db.save_message("late", "@c1", base + dt.timedelta(hours=1), "late")
+
+    start = base
+    end = base + dt.timedelta(minutes=30)
+    ids = db.get_message_ids_for_range(start, end)
+
+    assert len(ids) == 1
+    assert ids[0][0] == "1"
+
+
+def test_get_message_ids_for_range_honours_limit(app_config: cfg.AppConfig) -> None:
+    """
+    get_message_ids_for_range(limit=N) should return at most N IDs.
+    """
+    db.init_db()
+
+    base = dt.datetime(2024, 1, 1, 12, 0, 0, tzinfo=dt.timezone.utc)
+    for i in range(5):
+        db.save_message(str(i), "@c", base + dt.timedelta(minutes=i), f"msg{i}")
+
+    start = base - dt.timedelta(minutes=1)
+    end = base + dt.timedelta(minutes=10)
+
+    ids = db.get_message_ids_for_range(start, end, limit=2)
+    assert len(ids) == 2
+    assert [row[0] for row in ids] == ["0", "1"]
+
+
+def test_get_message_ids_for_range_returns_empty_list_when_no_matches(
+    app_config: cfg.AppConfig,
+) -> None:
+    """
+    get_message_ids_for_range() should return [] when no messages match the range.
+    """
+    db.init_db()
+
+    base = dt.datetime(2024, 1, 1, 12, 0, 0, tzinfo=dt.timezone.utc)
+    db.save_message("1", "@c1", base, "only message")
+
+    start = base + dt.timedelta(days=1)
+    end = base + dt.timedelta(days=2)
+    ids = db.get_message_ids_for_range(start, end)
+
+    assert ids == []
+
+
+def test_get_message_ids_for_range_raises_DatabaseError_on_sqlite_error(
+    app_config: cfg.AppConfig, monkeypatch
+) -> None:
+    """
+    get_message_ids_for_range() should raise DatabaseError on sqlite3.Error.
+    """
+    db.init_db()
+
+    # Keep a reference to the real connect (like FTS test)
+    real_connect = db.sqlite3.connect
+
+    def fake_connect(path):
+        # Wrap the real connection so we can selectively break queries
+        conn = real_connect(path)
+
+        class FakeCursor:
+            def __init__(self, inner):
+                self._inner = inner
+
+            def execute(self, sql, *args, **kwargs):
+                raise sqlite3.OperationalError("disk full")
+
+            def fetchall(self):
+                return self._inner.fetchall()
+
+        class FakeConn:
+            def __init__(self, inner):
+                self._inner = inner
+
+            def cursor(self):
+                return FakeCursor(self._inner.cursor())
+
+            def commit(self):
+                self._inner.commit()
+
+            def rollback(self):
+                self._inner.rollback()
+
+            def close(self):
+                self._inner.close()
+
+        return FakeConn(conn)
+
+    # Patch only within db module – other modules keep the real sqlite3.connect
+    monkeypatch.setattr(db.sqlite3, "connect", fake_connect, raising=True)
+
+    start = dt.datetime(2024, 1, 1)
+    end = dt.datetime(2024, 1, 2)
+
+    with pytest.raises(db.DatabaseError):
+        db.get_message_ids_for_range(start, end)

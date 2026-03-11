@@ -8,24 +8,21 @@ analyze them, and generate readable digests using large language models.
 
 - **Channel ingestion**
   Scrapes messages from one or more Telegram channels using a dedicated user session.
-
 - **Message storage & indexing**
   Stores messages in SQLite with FTS5 full-text search, enabling fast filtering
   (with configurable keywords for filtering) and relevance selection.
-
 - **LLM-powered analysis & summarization**
   Uses configurable prompts for Large Language Models to analyze recent messages
   and produce structured summaries or digests.
-
 - **Scheduled and on-demand digests**
+
   - Automatic daily digests at a configured time
   - Manual `/digest` command to generate a digest on demand
-
 - **Bot publishing**
   Publishes generated digests to a configured target channel.
 
 > **Using Teledigest only?**
-> Install the latest release from PyPI <https://pypi.org/project/teledigest>
+> Install the latest release from PyPI [https://pypi.org/project/teledigest](https://pypi.org/project/teledigest)
 > (see [Installing from PyPI](#installing-from-pypi-recommended))
 
 ## Table of Contents
@@ -42,7 +39,7 @@ analyze them, and generate readable digests using large language models.
 - [Installing and running the project with Poetry](#installing-and-running-the-project-with-poetry)
 - [Running with Docker](#running-with-docker)
 - [Running as a systemd service](#running-as-a-systemd-service)
-- [First run & authentication](#first-run--authentication)
+- [First run &amp; authentication](#first-run--authentication)
 - [Contributing](#contributing)
 - [License](#license)
 
@@ -56,7 +53,7 @@ installed on your system:
 The bot requires at least **3.12** version of **Python**.
 Check your Python version:
 
-``` bash
+```bash
 python3 --version
 ```
 
@@ -64,13 +61,12 @@ Install examples:
 
 - **macOS (Homebrew)**
 
-  ``` bash
+  ```bash
   brew install python@3.12
   ```
-
 - **Ubuntu/Debian**
 
-  ``` bash
+  ```bash
   sudo add-apt-repository ppa:deadsnakes/ppa
   sudo apt-get update
   sudo apt-get install python3.12 python3.12-venv python3.12-dev
@@ -83,25 +79,25 @@ least version **2.0** of Poetry.
 
 Install Poetry:
 
-``` bash
+```bash
 curl -sSL https://install.python-poetry.org | python3 -
 ```
 
 or:
 
-``` bash
+```bash
 pip install poetry
 ```
 
 Verify installation:
 
-``` bash
+```bash
 poetry --version
 ```
 
 ## Fetching the project
 
-``` bash
+```bash
 git clone https://github.com/igoropaniuk/teledigest.git
 cd teledigest
 ```
@@ -115,7 +111,7 @@ cd teledigest
 
 ## Obtaining Telegram Application Credentials
 
-1. Go to <https://my.telegram.org>
+1. Go to [https://my.telegram.org](https://my.telegram.org)
 2. Log in with your phone number
 3. Open **API Development Tools**
 4. Create an application
@@ -126,7 +122,7 @@ messages.
 
 ## Obtaining an OpenAI API Key
 
-1. Visit <https://platform.openai.com/api-keys>
+1. Visit [https://platform.openai.com/api-keys](https://platform.openai.com/api-keys)
 2. Create a new API key
 3. Copy the api key - you will need it for the
    configuration file
@@ -149,7 +145,7 @@ messages.
 Before running the bot, create a configuration file,
 e.g. `teledigest.conf`:
 
-``` toml
+```toml
 [telegram]
 api_id = 123456
 api_hash = "your_api_hash"
@@ -206,7 +202,7 @@ scraping channels.
 **This will require inputting the phone number and 2FA dynamic password**
 during the first run of the Teledigest.
 
-Please check [First run & authentication](#first-run--authentication) section for
+Please check [First run &amp; authentication](#first-run--authentication) section for
 more details
 
 ## Bot Architecture
@@ -216,7 +212,7 @@ Teledigest uses **two separate Telegram clients**:
 1. **Bot client** - handles incoming bot commands and posts digests
    to the target channel. Requires a correct `bot_token` to be provided.
    Always starts automatically
-1. **User client** - authenticated with `api_id` and `api_hash`, used
+2. **User client** - authenticated with `api_id` and `api_hash`, used
    to fetch posts from Telegram channels. An additional Telegram client
    instance was introduced to overcome the limitations of the Telegram
    Bot API, which doesn't allow bots to join channels.
@@ -262,26 +258,27 @@ teledigest --config teledigest.conf
 
 ### Install dependencies using Poetry
 
-``` bash
+```bash
 poetry install
 ```
 
 ### Run the bot
 
-``` bash
+```bash
 poetry run teledigest --config teledigest.conf
 ```
 
 ### Bot Commands
 
-| Command   | Description |
-|-----------|-----------------------------------------------------------------|
-| `/auth`   | Authorize the user client so it canto access and scrape channels|
-| `/start`  | Alias for `/help`                                               |
-| `/help`   | Lists all supported bot commands                                |
-| `/status` | Shows parsed/relevant counts (last 24h), schedule, model, ...   |
-| `/today`  | Immediately triggers digest generation for last 24 hours        |
-| `/digest` | Alias for `/today`                                              |
+| Command     | Description                                                                                                                  |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `/auth`   | Authorize the user client so it canto access and scrape channels                                                             |
+| `/start`  | Alias for `/help`                                                                                                          |
+| `/help`   | Lists all supported bot commands                                                                                             |
+| `/status` | Shows parsed/relevant counts (last 24h), schedule, model, ...                                                                |
+| `/today`  | Immediately triggers digest generation for last 24 hours                                                                     |
+| `/digest` | Alias for `/today`                                                                                                         |
+| `/scrape` | Saves new messages for last 24h to DB if not already there.<br />Use when client was offline and was not retrieving messages |
 
 ## Running with Docker
 
@@ -403,8 +400,8 @@ such as:
 
 - Permission denied
 - SQLite readonly database errors
-First run & authentication
-If needed, ensure the data directory is writable:
+  First run & authentication
+  If needed, ensure the data directory is writable:
 
 ```bash
 chmod -R a+rwX data
@@ -442,8 +439,8 @@ WantedBy=multi-user.target
 ```
 
 > **Note:** The user specified in `User=` must have permission to manage
-Docker containers. This typically means adding the user to the `docker`
-group: `sudo usermod -aG docker youruser`.
+> Docker containers. This typically means adding the user to the `docker`
+> group: `sudo usermod -aG docker youruser`.
 
 ### Enabling and starting the service
 
@@ -608,7 +605,6 @@ There are a few reasons for that:
    In that situation there is nowhere for Telethon to read from, so the process
    either blocks waiting on stdin or fails with an error. Attaching manually to
    container stdin just to type a one-time code is awkward and fragile.
-
 2. **Non-interactive / automated deployments**
 
    Containers are usually started by scripts or orchestration tools, not by a
@@ -617,7 +613,6 @@ There are a few reasons for that:
    `/auth` flow lets you keep the container fully non-interactive: you authorize
    once via Telegram, and the session file is reused next time the container
    starts.
-
 3. **Clear separation of concerns**
 
    With bot-based auth, the container just runs the bot and user clients using

@@ -195,6 +195,49 @@ def get_messages_for_range(
         raise DatabaseError(f"Failed to query messages: {e}") from e
 
 
+def get_message_ids_for_range(
+    start: dt.datetime, end: dt.datetime, limit: int | None = None
+) -> list[str]:
+    """
+    Get message IDs in a date range.
+
+    Args:
+        start: Start of date range (inclusive)
+        end: End of date range (inclusive)
+    Returns:
+        List of message IDs
+    Raises:
+        DatabaseError: If query fails
+    """
+
+    start_iso = start.isoformat()
+    end_iso = end.isoformat()
+
+    try:
+        with get_db_connection() as conn:
+            cur = conn.cursor()
+
+            sql = """
+                SELECT id FROM messages
+                WHERE date BETWEEN ? AND ?
+                ORDER BY date ASC
+            """
+
+            params = [start_iso, end_iso]
+
+            # Add LIMIT as a parameter to prevent SQL injection
+            if limit is not None:
+                sql += " LIMIT ?"
+                params.append(str(limit))
+
+            cur.execute(sql, params)
+            return cur.fetchall()
+
+    except sqlite3.Error as e:
+        log.error("Failed to query message IDs: %s", e)
+        raise DatabaseError(f"Failed to query message IDs: {e}") from e
+
+
 def get_messages_for_day(day: dt.date, limit: int | None = None) -> list[Message]:
     """
     Get all messages for a specific day.
